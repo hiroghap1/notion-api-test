@@ -3,344 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Notion API データビューア</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        header {
-            text-align: center;
-            color: white;
-            margin-bottom: 40px;
-        }
-
-        header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
-        }
-
-        header p {
-            font-size: 1.1rem;
-            opacity: 0.9;
-        }
-
-        .controls {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-            display: flex;
-            gap: 15px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .btn {
-            background: #667eea;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            font-weight: 500;
-        }
-
-        .btn:hover {
-            background: #5568d3;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-
-        .btn:active {
-            transform: translateY(0);
-        }
-
-        .btn:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .btn-secondary {
-            background: #764ba2;
-        }
-
-        .btn-secondary:hover {
-            background: #653d8f;
-            box-shadow: 0 4px 12px rgba(118, 75, 162, 0.4);
-        }
-
-        .status {
-            flex: 1;
-            min-width: 200px;
-        }
-
-        .status-badge {
-            display: inline-block;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 0.9rem;
-            font-weight: 500;
-        }
-
-        .status-loading {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .status-success {
-            background: #d1fae5;
-            color: #065f46;
-        }
-
-        .status-error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .database-info {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
-            display: none;
-        }
-
-        .database-info.show {
-            display: block;
-        }
-
-        .database-info h2 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.5rem;
-        }
-
-        .info-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 15px;
-            margin-top: 15px;
-        }
-
-        .info-item {
-            padding: 12px;
-            background: #f9fafb;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
-        }
-
-        .info-item label {
-            font-weight: 600;
-            color: #374151;
-            display: block;
-            margin-bottom: 5px;
-            font-size: 0.9rem;
-        }
-
-        .info-item .value {
-            color: #6b7280;
-            word-break: break-word;
-        }
-
-        .data-container {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            min-height: 200px;
-        }
-
-        .data-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 2px solid #e5e7eb;
-        }
-
-        .data-header h2 {
-            color: #667eea;
-            font-size: 1.5rem;
-        }
-
-        .data-count {
-            background: #667eea;
-            color: white;
-            padding: 6px 16px;
-            border-radius: 20px;
-            font-weight: 500;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 60px 20px;
-            color: #6b7280;
-        }
-
-        .spinner {
-            border: 4px solid #f3f4f6;
-            border-top: 4px solid #667eea;
-            border-radius: 50%;
-            width: 50px;
-            height: 50px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .error-message {
-            background: #fee2e2;
-            color: #991b1b;
-            padding: 20px;
-            border-radius: 8px;
-            border-left: 4px solid #dc2626;
-            margin: 20px 0;
-        }
-
-        .error-message h3 {
-            margin-bottom: 10px;
-        }
-
-        .data-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 20px;
-        }
-
-        .data-card {
-            background: #f9fafb;
-            border-radius: 10px;
-            padding: 20px;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
-        }
-
-        .data-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
-            border-color: #667eea;
-        }
-
-        .data-card h3 {
-            color: #111827;
-            margin-bottom: 15px;
-            font-size: 1.2rem;
-            word-break: break-word;
-        }
-
-        .property {
-            margin-bottom: 12px;
-        }
-
-        .property-label {
-            font-weight: 600;
-            color: #6b7280;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 4px;
-        }
-
-        .property-value {
-            color: #374151;
-            font-size: 0.95rem;
-            word-break: break-word;
-        }
-
-        .property-value.empty {
-            color: #9ca3af;
-            font-style: italic;
-        }
-
-        .card-footer {
-            margin-top: 15px;
-            padding-top: 15px;
-            border-top: 1px solid #e5e7eb;
-        }
-
-        .card-link {
-            color: #667eea;
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 500;
-            transition: color 0.3s ease;
-        }
-
-        .card-link:hover {
-            color: #5568d3;
-            text-decoration: underline;
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 60px 20px;
-            color: #6b7280;
-        }
-
-        .empty-state svg {
-            width: 100px;
-            height: 100px;
-            margin-bottom: 20px;
-            opacity: 0.5;
-        }
-
-        .empty-state h3 {
-            font-size: 1.5rem;
-            margin-bottom: 10px;
-            color: #374151;
-        }
-
-        @media (max-width: 768px) {
-            header h1 {
-                font-size: 2rem;
-            }
-
-            .data-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .controls {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .btn {
-                width: 100%;
-            }
-        }
-    </style>
+    <title>Notion API データテスト</title>
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>📊 Notion API データビューア</h1>
-            <p>Notionデータベースの内容をリアルタイムで表示</p>
+            <h1>📊 Notion API データテスト</h1>
+            <p>Notionデータベースの内容をリアルタイムで表示します。</p>
         </header>
 
         <div class="controls">
@@ -398,16 +68,61 @@
             });
         }
 
-        function formatValue(value) {
+        function formatValue(value, key) {
             if (value === null || value === undefined || value === '') {
                 return '<span class="property-value empty">未設定</span>';
             }
-            if (Array.isArray(value)) {
-                return '<span class="property-value">' + value.join(', ') + '</span>';
+            
+            // 画像（ファイル）の場合
+            if (Array.isArray(value) && value.length > 0 && value[0]?.url) {
+                // 画像ファイルの拡張子をチェック
+                const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+                const isImage = value.some(file => 
+                    imageExtensions.some(ext => (file.url || '').toLowerCase().includes(ext))
+                );
+                
+                if (isImage) {
+                    return value.map(file => 
+                        `<div class="image-container">
+                            <img src="${escapeHtml(file.url)}" 
+                                 alt="${escapeHtml(file.name || key)}" 
+                                 class="property-image"
+                                 loading="lazy"
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                            <div class="image-error" style="display:none;">
+                                <span>画像を読み込めません</span>
+                                <a href="${escapeHtml(file.url)}" target="_blank">リンクを開く</a>
+                            </div>
+                        </div>`
+                    ).join('');
+                } else {
+                    // 画像以外のファイル
+                    return value.map(file => 
+                        `<a href="${escapeHtml(file.url)}" target="_blank" class="file-link">
+                            📎 ${escapeHtml(file.name)}
+                        </a>`
+                    ).join('<br>');
+                }
             }
+            
+            // 通常の配列（タグなど）
+            if (Array.isArray(value)) {
+                // peopleプロパティの場合
+                if (value.length > 0 && value[0]?.avatar_url !== undefined) {
+                    return value.map(person => 
+                        `<span class="person-badge">
+                            ${person.avatar_url ? `<img src="${escapeHtml(person.avatar_url)}" class="person-avatar">` : ''}
+                            ${escapeHtml(person.name || 'Unknown')}
+                        </span>`
+                    ).join(' ');
+                }
+                return '<span class="property-value">' + value.map(v => escapeHtml(String(v))).join(', ') + '</span>';
+            }
+            
             if (typeof value === 'boolean') {
                 return '<span class="property-value">' + (value ? '✓ はい' : '✗ いいえ') + '</span>';
             }
+            
             return '<span class="property-value">' + escapeHtml(String(value)) + '</span>';
         }
 
@@ -417,6 +132,7 @@
             return div.innerHTML;
         }
 
+        loadData();
         async function loadData() {
             const loadBtn = document.getElementById('loadBtn');
             const dataContent = document.getElementById('dataContent');
@@ -442,6 +158,7 @@
 
                 const data = result.data || [];
                 dataCount.textContent = data.length + ' 件';
+                console.log(data);
 
                 if (data.length === 0) {
                     dataContent.innerHTML = `
@@ -485,27 +202,62 @@
                 
                 // プロパティを表示用に整形
                 let propertiesHtml = '';
+                let title = '';
                 for (const [key, value] of Object.entries(properties)) {
+                    if(escapeHtml(key) === '名前') {
+                        title = value;
+                        continue;
+                    }
                     propertiesHtml += `
-                        <div class="property">
-                            <div class="property-label">${escapeHtml(key)}</div>
-                            ${formatValue(value)}
+                        <div class="property ${escapeHtml(key) === 'タグ' ? 'tag' : ''}">
+                            <!--<div class="property-label">${escapeHtml(key)}</div>-->
+                            ${formatValue(value, key)}
                         </div>
                     `;
                 }
 
-                // タイトルを取得（最初のプロパティまたはID）
-                const title = Object.values(properties)[0] || item.id;
                 const displayTitle = typeof title === 'string' ? title : String(title);
+
+                // カバー画像のHTML
+                let coverHtml = '';
+                if (item.cover) {
+                    coverHtml = `
+                        <div class="card-cover">
+                            <img src="${escapeHtml(item.cover)}" 
+                                 alt="Cover" 
+                                 class="cover-image"
+                                 loading="lazy"
+                                 onerror="this.parentElement.style.display='none';">
+                        </div>
+                    `;
+                }
+                
+                // アイコンのHTML
+                let iconHtml = '';
+                if (item.icon) {
+                    if (item.icon.length <= 2) {
+                        // 絵文字の場合
+                        iconHtml = `<span class="card-icon-emoji">${item.icon}</span>`;
+                    } else {
+                        // 画像URLの場合
+                        iconHtml = `<img src="${escapeHtml(item.icon)}" class="card-icon-image" alt="icon">`;
+                    }
+                }
 
                 return `
                     <div class="data-card">
-                        <h3>${escapeHtml(displayTitle)}</h3>
-                        ${propertiesHtml}
-                        <div class="card-footer">
-                            <a href="${item.url}" target="_blank" class="card-link">
-                                Notionで開く →
-                            </a>
+                        ${coverHtml}
+                        <div class="card-content">
+                            <div class="card-header">
+                                ${iconHtml}
+                                <h3>${escapeHtml(displayTitle)}</h3>
+                            </div>
+                            ${propertiesHtml}
+                            <div class="card-footer">
+                                <a href="${item.url}" target="_blank" class="card-link">
+                                    Notionで開く →
+                                </a>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -532,6 +284,8 @@
 
                 const dbData = result.data;
                 const properties = dbData.properties || {};
+
+                console.log(properties);
 
                 let propertiesHtml = '<h3 style="margin-top: 20px; margin-bottom: 10px; color: #374151;">プロパティ一覧</h3><div class="info-grid">';
                 for (const [key, prop] of Object.entries(properties)) {

@@ -5,6 +5,10 @@
  * このファイルはNotionデータベースからデータを取得し、JSON形式で返します。
  */
 
+// エラー表示を抑制（JSONのみを出力）
+error_reporting(E_ERROR | E_PARSE);
+ini_set('display_errors', '0');
+
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST');
@@ -12,24 +16,35 @@ header('Access-Control-Allow-Headers: Content-Type');
 
 // 環境変数の読み込み
 function loadEnv($path = '.env') {
-    if (!file_exists($path)) {
+    if (!file_exists($path) || !is_readable($path)) {
         return false;
     }
     
-    $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $content = @file_get_contents($path);
+    if ($content === false) {
+        return false;
+    }
+    
+    $lines = explode("\n", $content);
     foreach ($lines as $line) {
-        // コメント行をスキップ
-        if (strpos(trim($line), '#') === 0) {
+        $line = trim($line);
+        
+        // 空行またはコメント行をスキップ
+        if (empty($line) || strpos($line, '#') === 0) {
             continue;
         }
         
         // KEY=VALUE の形式をパース
+        if (strpos($line, '=') === false) {
+            continue;
+        }
+        
         list($key, $value) = explode('=', $line, 2);
         $key = trim($key);
         $value = trim($value);
         
         // 既に環境変数が設定されていなければ設定
-        if (!array_key_exists($key, $_ENV)) {
+        if (!empty($key) && !array_key_exists($key, $_ENV)) {
             $_ENV[$key] = $value;
             putenv("$key=$value");
         }
@@ -38,7 +53,8 @@ function loadEnv($path = '.env') {
 }
 
 // .envファイルを読み込み
-loadEnv(__DIR__ . '/.env');
+$envPath = __DIR__ . '/.env';
+loadEnv($envPath);
 
 // Notion APIの設定
 $notionToken = getenv('NOTION_API_TOKEN') ?: $_ENV['NOTION_API_TOKEN'] ?? '';
@@ -50,9 +66,10 @@ if (empty($notionToken) || empty($databaseId)) {
     echo json_encode([
         'success' => false,
         'error' => '環境変数が設定されていません。.envファイルを確認してください。',
-        'details' => [
-            'token_set' => !empty($notionToken),
-            'database_id_set' => !empty($databaseId)
+        'help' => [
+            '1. .envファイルが存在するか確認してください',
+            '2. NOTION_API_TOKENとNOTION_DATABASE_IDが設定されているか確認してください',
+            '3. .envファイルの拡張属性を削除してください: xattr -c .env'
         ]
     ], JSON_UNESCAPED_UNICODE);
     exit;
@@ -61,7 +78,7 @@ if (empty($notionToken) || empty($databaseId)) {
 /**
  * Notion APIにリクエストを送信
  */
-function callNotionAPI($endpoint, $method = 'GET', $data = null, $token) {
+function callNotionAPI($token, $endpoint, $method = 'GET', $data = null) {
     $url = "https://api.notion.com/v1{$endpoint}";
     
     $headers = [
@@ -167,6 +184,42 @@ function formatProperties($properties) {
                 $formatted[$key] = $prop['status']['name'] ?? null;
                 break;
             
+            case 'files':
+                $formatted[$key] = array_map(function($file) {
+                    return [
+                        'name' => $file['name'] ?? '',
+                        'url' => $file['file']['url'] ?? $file['external']['url'] ?? '',
+                        'type' => $file['type'] ?? 'file'
+                    ];
+                }, $prop['files'] ?? []);
+                break;
+            
+            case 'people':
+                $formatted[$key] = array_map(function($person) {
+                    return [
+                        'id' => $person['id'] ?? '',
+                        'name' => $person['name'] ?? '',
+                        'avatar_url' => $person['avatar_url'] ?? ''
+                    ];
+                }, $prop['people'] ?? []);
+                break;
+            
+            case 'relation':
+                $formatted[$key] = array_map(function($rel) {
+                    return $rel['id'] ?? '';
+                }, $prop['relation'] ?? []);
+                break;
+            
+            case 'formula':
+                $formulaType = $prop['formula']['type'] ?? '';
+                $formatted[$key] = $prop['formula'][$formulaType] ?? null;
+                break;
+            
+            case 'rollup':
+                $rollupType = $prop['rollup']['type'] ?? '';
+                $formatted[$key] = $prop['rollup'][$rollupType] ?? null;
+                break;
+            
             default:
                 $formatted[$key] = $prop[$type] ?? null;
         }
@@ -193,7 +246,7 @@ switch ($action) {
             $requestData['sorts'] = json_decode($_GET['sorts'], true);
         }
         
-        $result = callNotionAPI("/databases/{$databaseId}/query", 'POST', $requestData, $notionToken);
+        $result = callNotionAPI($notionToken, "/databases/{$databaseId}/query", 'POST', $requestData);
         
         if (!$result['success']) {
             http_response_code($result['http_code'] ?? 500);
@@ -201,15 +254,46 @@ switch ($action) {
             exit;
         }
         
-        // データを整形
-        $pages = array_map(function($page) {
-            return [
+        // データを整形（カバー画像とアイコンを含む詳細情報を取得）
+        $pages = array_map(function($page) use ($notionToken) {
+            $formatted = [
                 'id' => $page['id'],
                 'created_time' => $page['created_time'],
                 'last_edited_time' => $page['last_edited_time'],
                 'url' => $page['url'],
                 'properties' => formatProperties($page['properties'])
             ];
+            
+            // ページの詳細情報を取得（カバー画像とアイコンを含む）
+            $pageDetail = callNotionAPI($notionToken, "/pages/{$page['id']}", 'GET', null);
+            
+            if ($pageDetail['success'] && isset($pageDetail['data'])) {
+                $pageData = $pageDetail['data'];
+                
+                // カバー画像を追加
+                if (isset($pageData['cover'])) {
+                    $coverType = $pageData['cover']['type'] ?? null;
+                    if ($coverType === 'external') {
+                        $formatted['cover'] = $pageData['cover']['external']['url'] ?? null;
+                    } elseif ($coverType === 'file') {
+                        $formatted['cover'] = $pageData['cover']['file']['url'] ?? null;
+                    }
+                }
+                
+                // アイコンを追加
+                if (isset($pageData['icon'])) {
+                    $iconType = $pageData['icon']['type'] ?? null;
+                    if ($iconType === 'emoji') {
+                        $formatted['icon'] = $pageData['icon']['emoji'] ?? null;
+                    } elseif ($iconType === 'external') {
+                        $formatted['icon'] = $pageData['icon']['external']['url'] ?? null;
+                    } elseif ($iconType === 'file') {
+                        $formatted['icon'] = $pageData['icon']['file']['url'] ?? null;
+                    }
+                }
+            }
+            
+            return $formatted;
         }, $result['data']['results']);
         
         echo json_encode([
@@ -222,7 +306,7 @@ switch ($action) {
     
     case 'database':
         // データベース情報を取得
-        $result = callNotionAPI("/databases/{$databaseId}", 'GET', null, $notionToken);
+        $result = callNotionAPI($notionToken, "/databases/{$databaseId}", 'GET', null);
         
         if (!$result['success']) {
             http_response_code($result['http_code'] ?? 500);
